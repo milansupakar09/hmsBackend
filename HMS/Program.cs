@@ -21,8 +21,14 @@ builder.Services.AddSingleton(typeof(ILoggerService<>), typeof(LoggerService<>))
 
 // Register image service
 builder.Services.AddScoped<IHotelRoomImageService,HotelRoomImageService>();
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Secrets (connection string, Jwt:Key, SeedAdmin:Password) are NOT in appsettings:
+//   development -> user-secrets:   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."
+//   servers     -> environment:    ConnectionStrings__DefaultConnection, Jwt__Key, SeedAdmin__Password
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not set. Use user-secrets in development or the ConnectionStrings__DefaultConnection environment variable on a server.");
+
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
 
 // Resolve the interface to the same scoped instance
 builder.Services.AddScoped<IDbContextService>(sp => sp.GetRequiredService<AppDbContext>());
@@ -61,7 +67,7 @@ builder.Services.AddSingleton(TimeProvider.System); // "today" for bookings; swa
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwt = jwtSection.Get<JwtSettings>() ?? new JwtSettings();
 if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
-    throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 characters. Set it in appsettings, user-secrets or the Jwt__Key environment variable.");
+    throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 characters. Set it with user-secrets in development or the Jwt__Key environment variable on a server.");
 
 builder.Services.Configure<JwtSettings>(jwtSection);
 builder.Services.AddSingleton<ITokenService, TokenService>();

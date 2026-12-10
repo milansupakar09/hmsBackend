@@ -1,0 +1,46 @@
+# Visual Studio working files (locked while VS is open - never commit)
+.vs/
+*.user
+*.suo
+*.userprefs
+
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+[Ll]ogs/
+
+# Test results / coverage
+TestResults/
+*.trx
+coverage*.json
+coverage*.xml
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+
+# Rider / VS Code
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+
+# App data written at runtime (emails in Pickup mode, uploads)
+**/App_Data/
+
+# Local secrets - keep real passwords and keys out of the repo
+# (use user-secrets in development, environment variables on servers)
+appsettings.*.local.json
+*.pfx
+.env
+
+# OS
+Thumbs.db
+.DS_Store
