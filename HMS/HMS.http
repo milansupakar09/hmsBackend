@@ -1,0 +1,7 @@
+@HMS_HostAddress = http://localhost:5055
+
+# OpenAPI documents are per module: /openapi/{module}-module.json (e.g. security-module); Swagger UI is at /swagger
+GET {{HMS_HostAddress}}/openapi/security-module.json
+Accept: application/json
+
+###
