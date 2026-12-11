@@ -1,0 +1,18 @@
+# Keep the build context small and free of secrets / machine-specific files
+.git/
+.gitignore
+.vs/
+.vscode/
+.idea/
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+**/App_Data/
+**/TestResults/
+**/.env
+**/*.pfx
+**/appsettings.*.local.json
+Dockerfile
+.dockerignore
+**/*.md
