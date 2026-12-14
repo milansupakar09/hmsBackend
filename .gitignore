@@ -28,9 +28,7 @@ project.lock.json
 
 # Rider / VS Code
 .idea/
-.vscode/*
-!.vscode/settings.json
-!.vscode/launch.json
+.vscode/
 
 # App data written at runtime (emails in Pickup mode, uploads)
 **/App_Data/
