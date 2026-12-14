@@ -139,6 +139,15 @@ builder.Services.AddScoped<IRoleService, RoleService>();
 // Rate limiting: global per-user/per-IP limit + stricter "login" policy (see Services/RateLimiting.cs)
 builder.Services.AddHmsRateLimiting(builder.Configuration);
 
+// CORS for the React front end (hms-web) when it's served from another origin.
+// In development the Vite dev server proxies /api, so no CORS is needed. Off unless origins are listed.
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    if (corsOrigins.Length > 0)
+        policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Disposition");
+}));
+
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 // One OpenAPI document per "X Module" folder: Swagger UI shows them in a dropdown.
 // Each document only contains its own endpoints and the models they use. (Module of each controller = see ModuleFolders.)
@@ -178,6 +187,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseCors();           // before authentication so browser pre-flight requests get through
 app.UseAuthentication(); // must come before UseAuthorization
 app.UseRateLimiter();    // after authentication so limits can be per user
 app.UseAuthorization();

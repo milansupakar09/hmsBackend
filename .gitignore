@@ -44,3 +44,8 @@ appsettings.*.local.json
 # OS
 Thumbs.db
 .DS_Store
+
+# Front end (hms-web)
+node_modules/
+hms-web/dist/
+hms-web/.env.local
