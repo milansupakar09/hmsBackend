@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.7204101">
+  <!--
+    Visual Studio project for the React front end (needs the "JavaScript and TypeScript" / Node.js workload).
+    - F5 / Start runs `npm run dev` (http://localhost:5173), which proxies /api to the API on port 5055.
+    - Build runs `npm install` (if needed) and `npm run build` into dist/.
+    - Use the "API + Web" launch profile (HMS.slnLaunch) to start both together.
+  -->
+  <PropertyGroup>
+    <StartupCommand>npm run dev</StartupCommand>
+    <ShouldRunBuildScript>true</ShouldRunBuildScript>
+    <BuildCommand>npm run build</BuildCommand>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
+  </PropertyGroup>
+</Project>
