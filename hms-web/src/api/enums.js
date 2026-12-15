@@ -28,3 +28,4 @@ export const PurchaseCategory = ['Inputs (goods)', 'Input services', 'Capital go
 export const PurchaseCategoryOptions = opts(PurchaseCategory)
 
 export const ROLE_ADMIN = 'Admin'
+export const ROLE_CUSTOMER = 'Customer'   // hotel guest with an app login: sees the guest pages, not the staff ones

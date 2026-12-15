@@ -25,11 +25,12 @@ async function errorMessage(res) {
 
 export async function request(path, { method = 'GET', body, auth = true, raw = false } = {}) {
   const headers = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData   // file uploads: the browser sets the multipart boundary itself
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const token = auth ? getToken() : null
   if (token) headers.Authorization = `Bearer ${token}`
 
-  const res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body) })
 
   if (res.status === 401 && auth) window.dispatchEvent(new Event('hms:unauthorized'))
   if (!res.ok) {
@@ -48,6 +49,14 @@ export const api = {
   post: (path, body = {}) => request(path, { method: 'POST', body }),
   put: (path, body = {}) => request(path, { method: 'PUT', body }),
   del: (path) => request(path, { method: 'DELETE' }),
+  upload: (path, formData) => request(path, { method: 'POST', body: formData }),
+}
+
+// Images behind the API's login (room photos): fetch with the token, return an object URL for <img src>.
+// Revoke it with URL.revokeObjectURL when the image is no longer shown.
+export async function blobUrl(path) {
+  const res = await request(path, { raw: true })
+  return URL.createObjectURL(await res.blob())
 }
 
 // Build a query string, skipping empty values: qs({ status: 0, from: '' }) -> "?status=0"

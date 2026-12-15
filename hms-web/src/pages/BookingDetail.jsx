@@ -144,7 +144,11 @@ export default function BookingDetail() {
       )}
 
       {invoices && (
-        <Card title="Invoices" padded={false}>
+        <Card title="Invoices" padded={false} actions={
+          // Check-out issues the room invoice; this covers bookings checked out before the hotel's GST details were set
+          status === 2 && can('Invoices.Create') && !invoices.some((i) => i.kind === 0) &&
+            <Button size="sm" busy={busy} onClick={() => act(() => api.post(`/bookings/${id}/invoice`), (r) => `Invoice ${r.invoiceNumber} issued`)}>Issue room invoice</Button>
+        }>
           {!invoices.length ? <Empty>Invoices are issued at check-out.</Empty> : invoices.map((inv) => (
             <div key={inv.id} className="card-body" style={{ borderBottom: '1px solid var(--border)' }}>
               <div className="row between">

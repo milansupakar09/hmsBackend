@@ -2,13 +2,23 @@ import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { api } from '../api/client'
-import { useLoad } from '../lib/hooks'
+import { useAction, useLoad } from '../lib/hooks'
 import Icon from './Icon'
 import DocumentViewer from './DocumentViewer'
+import { Button, Field, Input, Modal, useForm, useToast } from './ui'
 
-// Sidebar: each link only shows when the user has one of its permissions
+// Sidebar: each link only shows when the user has one of its permissions.
+// Guests (Customer role, no staff permissions) see only the 'guest' links.
 export const NAV = [
-  { section: null, items: [{ to: '/', label: 'Dashboard', icon: 'dashboard', end: true }] },
+  { section: null, items: [{ to: '/', label: 'Dashboard', icon: 'dashboard', end: true, staff: true }] },
+  {
+    section: 'My stay',
+    items: [
+      { to: '/my', label: 'My bookings', icon: 'home', end: true, guest: true },
+      { to: '/my/room-service', label: 'Room service', icon: 'utensils', guest: true },
+      { to: '/my/profile', label: 'My details', icon: 'user', guest: true },
+    ],
+  },
   {
     section: 'Front desk',
     items: [
@@ -43,9 +53,11 @@ export const NAV = [
 ]
 
 export default function Layout() {
-  const { user, roles, can, logout } = useAuth()
+  const { user, roles, can, isGuest, logout } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
+  const visible = (i) => (i.guest ? isGuest : i.staff ? !isGuest : !i.perm || can(i.perm))
   const unread = useLoad(() => api.get('/notifications/my/unread-count'), [], { refreshMs: 30000 })
 
   return (
@@ -57,7 +69,7 @@ export default function Layout() {
         </div>
         <nav onClick={() => setMenuOpen(false)}>
           {NAV.map((group) => {
-            const items = group.items.filter((i) => !i.perm || can(i.perm))
+            const items = group.items.filter(visible)
             if (!items.length) return null
             return (
               <div key={group.section ?? 'main'} className="nav-group">
@@ -89,6 +101,7 @@ export default function Layout() {
               <small>{roles.join(', ')}</small>
             </span>
           </div>
+          <button className="icon-btn" onClick={() => setChangingPassword(true)} aria-label="Change password" title="Change password"><Icon name="key" /></button>
           <button className="icon-btn" onClick={logout} aria-label="Sign out" title="Sign out"><Icon name="logout" /></button>
         </header>
         <main className="content">
@@ -96,6 +109,30 @@ export default function Layout() {
           <DocumentViewer />
         </main>
       </div>
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} onDone={logout} />}
     </div>
+  )
+}
+
+// POST api/auth/change-password. The API ends the current session afterwards, so sign out and log in again.
+function ChangePasswordDialog({ onClose, onDone }) {
+  const toast = useToast()
+  const [run, busy] = useAction(toast)
+  const [f, set] = useForm({ currentPassword: '', newPassword: '', confirm: '' })
+  const mismatch = f.confirm && f.newPassword !== f.confirm
+  async function save() {
+    const ok = await run(() => api.post('/auth/change-password', { currentPassword: f.currentPassword, newPassword: f.newPassword }), 'Password changed. Please sign in with your new password.')
+    if (ok) onDone()
+  }
+  return (
+    <Modal open title="Change password" onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button busy={busy} disabled={!f.currentPassword || !f.newPassword || f.newPassword !== f.confirm} onClick={save}>Change password</Button></>}>
+      <div className="form-grid">
+        <Field label="Current password" span={2}><Input type="password" value={f.currentPassword} onChange={(v) => set('currentPassword', v)} autoFocus autoComplete="current-password" /></Field>
+        <Field label="New password" hint="8+ chars, upper, lower, digit, symbol"><Input type="password" value={f.newPassword} onChange={(v) => set('newPassword', v)} autoComplete="new-password" /></Field>
+        <Field label="Repeat new password" hint={mismatch ? "Doesn't match" : undefined}><Input type="password" value={f.confirm} onChange={(v) => set('confirm', v)} autoComplete="new-password" /></Field>
+      </div>
+      <p className="muted small">You'll be signed out afterwards and can sign in with the new password.</p>
+    </Modal>
   )
 }

@@ -17,6 +17,7 @@ import Purchases from './pages/Purchases'
 import Notifications from './pages/Notifications'
 import Users from './pages/Users'
 import Roles from './pages/Roles'
+import { MyBooking, MyBookings, MyProfile, RoomService } from './pages/Guest'
 
 // Route guard: hide pages the user has no permission for (the API enforces it anyway)
 function Allow({ perm, children }) {
@@ -24,14 +25,24 @@ function Allow({ perm, children }) {
   return can(perm) ? children : <Empty>You don't have access to this page.</Empty>
 }
 
+// Guest pages: only for guest logins (Customer role); the API's "my" endpoints refuse anyone else
+function GuestOnly({ children }) {
+  const { isGuest } = useAuth()
+  return isGuest ? children : <Empty>This page is for hotel guests.</Empty>
+}
+
 export default function App() {
-  const { session } = useAuth()
+  const { session, isGuest } = useAuth()
   if (!session) return <Login />
 
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Dashboard />} />
+        <Route index element={isGuest ? <Navigate to="/my" replace /> : <Dashboard />} />
+        <Route path="my" element={<GuestOnly><MyBookings /></GuestOnly>} />
+        <Route path="my/bookings/:id" element={<GuestOnly><MyBooking /></GuestOnly>} />
+        <Route path="my/room-service" element={<GuestOnly><RoomService /></GuestOnly>} />
+        <Route path="my/profile" element={<GuestOnly><MyProfile /></GuestOnly>} />
         <Route path="bookings" element={<Allow perm="Bookings.View"><Bookings /></Allow>} />
         <Route path="bookings/:id" element={<Allow perm="Bookings.View"><BookingDetail /></Allow>} />
         <Route path="customers" element={<Allow perm="Customers.View"><Customers /></Allow>} />

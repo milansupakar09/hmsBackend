@@ -15,6 +15,7 @@ export default function Customers() {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(null)   // null = closed, {} = new, {id...} = edit
   const [form, set, setForm] = useForm(blank)
+  const [loginFor, setLoginFor] = useState(null)   // customer getting a new app login
 
   const list = useLoad(() => api.get('/customers' + qs({ search })), [search])
 
@@ -39,6 +40,11 @@ export default function Customers() {
     if (await run(() => api.del(`/customers/${c.id}`), 'Customer deleted')) list.reload(true)
   }
 
+  async function removeLogin(c) {
+    if (!(await confirm(`Remove ${c.name}'s app login (${c.username})? They are signed out at once. The customer record and bookings stay.`, { confirmLabel: 'Remove login', danger: true }))) return
+    if (await run(() => api.del(`/customers/${c.id}/login`), 'Login removed')) list.reload(true)
+  }
+
   const columns = [
     { key: 'name', label: 'Name', render: (c) => <div><strong>{c.name}</strong>{c.companyName && <div className="muted small">{c.companyName}</div>}</div> },
     { key: 'phoneNumber', label: 'Phone' },
@@ -48,6 +54,8 @@ export default function Customers() {
     {
       key: 'actions', label: '', align: 'right', render: (c) => (
         <div className="row" style={{ justifyContent: 'flex-end' }}>
+          {!c.userId && can('Customers.Create') && <Button variant="ghost" size="sm" onClick={() => setLoginFor(c)}>Add login</Button>}
+          {c.userId && can('Customers.Update') && <Button variant="ghost" size="sm" onClick={() => removeLogin(c)}>Remove login</Button>}
           {can('Customers.Update') && <Button variant="ghost" size="sm" onClick={() => open(c)}>Edit</Button>}
           {can('Customers.Delete') && <Button variant="ghost" size="sm" onClick={() => remove(c)}>Delete</Button>}
         </div>
@@ -91,7 +99,26 @@ export default function Customers() {
           )}
         </div>
       </Modal>
+      {loginFor && (
+        <LoginDialog customer={loginFor} busy={busy} onClose={() => setLoginFor(null)}
+          onSave={async (body) => { if (await run(() => api.post(`/customers/${loginFor.id}/login`, body), `Login ${body.username} created`)) { setLoginFor(null); list.reload(true) } }} />
+      )}
       {confirmDialog}
     </div>
+  )
+}
+
+// Give an existing guest an app login, so they can see their stays and bills and order room service
+function LoginDialog({ customer, busy, onClose, onSave }) {
+  const [f, set] = useForm({ username: '', password: '' })
+  return (
+    <Modal open title={`App login for ${customer.name}`} onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button busy={busy} disabled={f.username.length < 3 || !f.password} onClick={() => onSave(f)}>Create login</Button></>}>
+      <p className="muted">The guest can then sign in to see their bookings, bills and invoices, and order room service while checked in.</p>
+      <div className="form-grid">
+        <Field label="Username"><Input value={f.username} onChange={(v) => set('username', v)} autoFocus /></Field>
+        <Field label="Password" hint="8+ chars, upper, lower, digit, symbol"><Input type="password" value={f.password} onChange={(v) => set('password', v)} /></Field>
+      </div>
+    </Modal>
   )
 }

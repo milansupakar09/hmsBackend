@@ -242,3 +242,11 @@ textarea.input { height: auto; padding: 8px 11px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .span-2 { grid-column: auto; }
 }
+
+/* Room photos */
+.photo-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.photo { margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.photo.primary { border-color: var(--success); box-shadow: 0 0 0 1px var(--success); }
+.photo img, .photo-placeholder { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.photo-placeholder { display: grid; place-items: center; color: var(--muted); font-size: 13px; padding: 8px; text-align: center; }
+.photo figcaption { padding: 6px 8px; }

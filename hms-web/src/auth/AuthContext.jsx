@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { request, SESSION_KEY } from '../api/client'
-import { ROLE_ADMIN } from '../api/enums'
+import { ROLE_ADMIN, ROLE_CUSTOMER } from '../api/enums'
 
 const AuthContext = createContext(null)
 
@@ -41,7 +41,9 @@ export function AuthProvider({ children }) {
     const isAdmin = !!session?.roles?.includes(ROLE_ADMIN)
     // can('Rooms.Create') / can(['A', 'B']) = any of them
     const can = (perm) => !!session && (isAdmin || [].concat(perm).some((p) => session.permissions?.includes(p)))
-    return { session, user: session?.username, roles: session?.roles ?? [], isAdmin, can, login, logout }
+    // A guest login (Customer role) with no staff permissions gets the guest pages instead of the staff ones
+    const isGuest = !!session?.roles?.includes(ROLE_CUSTOMER) && !isAdmin && !(session.permissions?.length)
+    return { session, user: session?.username, roles: session?.roles ?? [], isAdmin, isGuest, can, login, logout }
   }, [session, login, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

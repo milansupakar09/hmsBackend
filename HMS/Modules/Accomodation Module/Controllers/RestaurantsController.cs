@@ -17,10 +17,10 @@ namespace HMS.Controllers
         }
 
         // GET api/restaurants/venues
-        // Read-only venue list for restaurant staff (POS, kitchen, menu), who don't have Rooms.View.
+        // Read-only venue list for anyone signed in: restaurant staff (POS, kitchen, menu), who don't
+        // have Rooms.View, and checked-in guests choosing where to order room service from.
+        // Names, hours and room-service flag only matter here; editing still needs Rooms.* permissions.
         [HttpGet("venues")]
-        [HasPermission(Permissions.Rooms.View, Permissions.Restaurant.Orders, Permissions.Restaurant.Kitchen,
-                       Permissions.Restaurant.Menu, Permissions.Restaurant.Reports)]
         public async Task<ActionResult<List<RestaurantResponseDto>>> Venues(CancellationToken ct) =>
             Ok(await _service.GetAllAsync(ct));
     }
