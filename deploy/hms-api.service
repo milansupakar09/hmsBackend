@@ -1,0 +1,31 @@
+# systemd service for the HMS API on the EC2 server (Ubuntu).
+# Install once:
+#   sudo cp hms-api.service /etc/systemd/system/hms-api.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now hms-api
+# Needs the ASP.NET Core 10 runtime:  sudo apt-get install -y aspnetcore-runtime-10.0
+
+[Unit]
+Description=HMS API (ASP.NET Core)
+After=network.target
+
+[Service]
+WorkingDirectory=/var/www/hms-api
+ExecStart=/usr/bin/dotnet /var/www/hms-api/HMS.dll
+Restart=always
+RestartSec=5
+SyslogIdentifier=hms-api
+
+# Runs as www-data, which must be able to write App_Data (room photos, emails):
+#   sudo mkdir -p /var/www/hms-api/App_Data && sudo chown -R www-data:www-data /var/www/hms-api/App_Data
+User=www-data
+
+# Secrets live here, not in appsettings.json (see deploy/hms-api.env.example)
+EnvironmentFile=/etc/hms-api/hms-api.env
+
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://0.0.0.0:5000
+Environment=TZ=Asia/Kolkata
+Environment=DOTNET_NOLOGO=true
+
+[Install]
+WantedBy=multi-user.target
