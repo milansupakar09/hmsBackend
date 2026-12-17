@@ -110,7 +110,7 @@ jobs:
           KEY: ${{ secrets.EC2_SSH_KEY }}
           EC2_USER: ${{ secrets.EC2_USER }}
           EC2_HOST: ${{ secrets.EC2_HOST }}
-          EXPECTED_FINGERPRINT: "SHA256:RcaCS8URMH0/dV4yZ8I6+d0lpHJbEfYhS5FYRkcqx/I"   # HmsUbuntu.pem
+          EXPECTED_FINGERPRINT: "SHA256:tWydR4dzGMeb22IjzygJYJoEA8NAYoP+35yn+PWOweE"   # muUbuntu.pem
           EXPECTED_USER: "ubuntu"
           EXPECTED_HOST: "3.106.184.124"
         run: |
@@ -120,8 +120,8 @@ jobs:
           fp=$(ssh-keygen -l -E sha256 -f "$keyfile" 2>/dev/null | awk '{print $2}')
           rm -f "$keyfile"
           echo "EC2_SSH_KEY fingerprint: ${fp:-(could not read the key)}"
-          if [ "$fp" = "$EXPECTED_FINGERPRINT" ]; then echo "EC2_SSH_KEY: OK (HmsUbuntu.pem)"
-          else echo "::error::EC2_SSH_KEY is not HmsUbuntu.pem (expected fingerprint $EXPECTED_FINGERPRINT). Paste HmsUbuntu.pem's contents into it."; bad=1; fi
+          if [ "$fp" = "$EXPECTED_FINGERPRINT" ]; then echo "EC2_SSH_KEY: OK (muUbuntu.pem)"
+          else echo "::error::EC2_SSH_KEY is not muUbuntu.pem (expected fingerprint $EXPECTED_FINGERPRINT). Paste muUbuntu.pem's contents into it."; bad=1; fi
 
           # Never echo the values: GitHub masks them as *** anyway. Report length and stray characters instead.
           describe() { printf 'length %s' "${#1}"; case "$1" in *[[:space:]]*) printf ', contains spaces or line breaks';; esac; case "$1" in *[A-Z]*) printf ', has capital letters';; esac; case "$1" in *://*) printf ', starts with http:// or similar';; esac; }
