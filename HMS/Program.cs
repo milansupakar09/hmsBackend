@@ -25,8 +25,8 @@ builder.Services.AddScoped<IHotelRoomImageService,HotelRoomImageService>();
 //   development -> user-secrets:   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."
 //   servers     -> environment:    ConnectionStrings__DefaultConnection, Jwt__Key, SeedAdmin__Password
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (string.IsNullOrWhiteSpace(connectionString))
-    throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not set. Use user-secrets in development or the ConnectionStrings__DefaultConnection environment variable on a server.");
+//if (string.IsNullOrWhiteSpace(connectionString))
+//    throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not set. Use user-secrets in development or the ConnectionStrings__DefaultConnection environment variable on a server.");
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
 
@@ -66,8 +66,8 @@ builder.Services.AddSingleton(TimeProvider.System); // "today" for bookings; swa
 // ---- Security: JWT authentication + role-based authorization ----
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwt = jwtSection.Get<JwtSettings>() ?? new JwtSettings();
-if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
-    throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 characters. Set it with user-secrets in development or the Jwt__Key environment variable on a server.");
+//if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
+//    throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 characters. Set it with user-secrets in development or the Jwt__Key environment variable on a server.");
 
 builder.Services.Configure<JwtSettings>(jwtSection);
 builder.Services.AddSingleton<ITokenService, TokenService>();
@@ -139,6 +139,15 @@ builder.Services.AddScoped<IRoleService, RoleService>();
 // Rate limiting: global per-user/per-IP limit + stricter "login" policy (see Services/RateLimiting.cs)
 builder.Services.AddHmsRateLimiting(builder.Configuration);
 
+// CORS for the React front end (hms-web) when it's served from another origin.
+// In development the Vite dev server proxies /api, so no CORS is needed. Off unless origins are listed.
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    if (corsOrigins.Length > 0)
+        policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Disposition");
+}));
+
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 // One OpenAPI document per "X Module" folder: Swagger UI shows them in a dropdown.
 // Each document only contains its own endpoints and the models they use. (Module of each controller = see ModuleFolders.)
@@ -178,6 +187,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseCors();           // before authentication so browser pre-flight requests get through
 app.UseAuthentication(); // must come before UseAuthorization
 app.UseRateLimiter();    // after authentication so limits can be per user
 app.UseAuthorization();

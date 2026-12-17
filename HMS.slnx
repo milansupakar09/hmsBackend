@@ -1,3 +1,7 @@
 <Solution>
   <Project Path="HMS/HMS.csproj" />
+  <Project Path="hms-web/hms-web.esproj">
+    <Build />
+    <Deploy />
+  </Project>
 </Solution>
