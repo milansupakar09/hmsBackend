@@ -72,6 +72,36 @@ jobs:
             --output ./publish/efbundle \
             --force
 
+      # Check the SSH key secret's format before using it. Prints only the BEGIN/END labels and the
+      # line count, never the key itself, and fails with a clear message if it can't be a private key.
+      - name: Check EC2_SSH_KEY Format
+        env:
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::EC2_SSH_KEY is empty or missing. Add it under Settings > Secrets and variables > Actions > Secrets (repository secret)."
+            exit 1
+          fi
+          first=$(printf '%s\n' "$KEY" | head -n 1 | tr -d '\r')
+          last=$(printf '%s\n' "$KEY" | sed '/^[[:space:]]*$/d' | tail -n 1 | tr -d '\r')
+          lines=$(printf '%s\n' "$KEY" | wc -l)
+          echo "Lines: $lines"
+          echo "First line: $(printf '%s' "$first" | grep -oE -- '-----BEGIN [A-Z ]+-----|PuTTY-User-Key-File-[0-9]+|^ssh-[a-z0-9-]+' || echo 'not a key header')"
+          echo "Last line:  $(printf '%s' "$last" | grep -oE -- '-----END [A-Z ]+-----' || echo 'not a key footer')"
+          case "$first" in
+            -----BEGIN*PRIVATE\ KEY-----) ;;
+            PuTTY-User-Key-File-*) echo "::error::This is a PuTTY .ppk key. Convert it in PuTTYgen (Conversions > Export OpenSSH key) and paste that instead."; exit 1 ;;
+            ssh-*) echo "::error::This is a PUBLIC key. Paste the private key file (the .pem from AWS) instead."; exit 1 ;;
+            *) echo "::error::The key does not start with '-----BEGIN ... PRIVATE KEY-----'. Paste the whole .pem file, including the BEGIN and END lines."; exit 1 ;;
+          esac
+          if [ "$lines" -lt 3 ]; then
+            echo "::error::The key is on one line; its line breaks were lost. Paste the file's contents directly (Get-Content key.pem -Raw | Set-Clipboard)."; exit 1
+          fi
+          case "$last" in
+            -----END*PRIVATE\ KEY-----) echo "Key format looks right." ;;
+            *) echo "::error::The key's last line isn't '-----END ... PRIVATE KEY-----'. It was cut off; paste the whole file."; exit 1 ;;
+          esac
+
       # 7. Copy files to AWS EC2
       #    Runtime data (App_Data: room photos, emails) is not in ./publish, so it is never overwritten.
       - name: Copy Files to EC2
