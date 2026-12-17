@@ -102,6 +102,35 @@ jobs:
             *) echo "::error::The key's last line isn't '-----END ... PRIVATE KEY-----'. It was cut off; paste the whole file."; exit 1 ;;
           esac
 
+      # Check that the three secrets are the ones the server accepts, without printing them. A key's
+      # fingerprint is public (it can't be turned back into the key), so it is shown to tell keys apart.
+      # Update EXPECTED_* if the server, its user or its key changes.
+      - name: Check EC2 Login Secrets
+        env:
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EXPECTED_FINGERPRINT: "SHA256:RcaCS8URMH0/dV4yZ8I6+d0lpHJbEfYhS5FYRkcqx/I"   # HmsUbuntu.pem
+          EXPECTED_USER: "ubuntu"
+          EXPECTED_HOST: "3.106.184.124"
+        run: |
+          bad=0
+          keyfile=$(mktemp)
+          printf '%s\n' "$KEY" | tr -d '\r' > "$keyfile"; chmod 600 "$keyfile"
+          fp=$(ssh-keygen -l -E sha256 -f "$keyfile" 2>/dev/null | awk '{print $2}')
+          rm -f "$keyfile"
+          echo "EC2_SSH_KEY fingerprint: ${fp:-(could not read the key)}"
+          if [ "$fp" = "$EXPECTED_FINGERPRINT" ]; then echo "EC2_SSH_KEY: OK (HmsUbuntu.pem)"
+          else echo "::error::EC2_SSH_KEY is not HmsUbuntu.pem (expected fingerprint $EXPECTED_FINGERPRINT). Paste HmsUbuntu.pem's contents into it."; bad=1; fi
+
+          # Never echo the values: GitHub masks them as *** anyway. Report length and stray characters instead.
+          describe() { printf 'length %s' "${#1}"; case "$1" in *[[:space:]]*) printf ', contains spaces or line breaks';; esac; case "$1" in *[A-Z]*) printf ', has capital letters';; esac; case "$1" in *://*) printf ', starts with http:// or similar';; esac; }
+          if [ "$EC2_USER" = "$EXPECTED_USER" ]; then echo "EC2_USER: OK"
+          else echo "::error::EC2_USER is wrong ($(describe "$EC2_USER")). It must be exactly the 6 letters of the Ubuntu login user, all lowercase."; bad=1; fi
+          if [ "$EC2_HOST" = "$EXPECTED_HOST" ]; then echo "EC2_HOST: OK"
+          else echo "::error::EC2_HOST is wrong ($(describe "$EC2_HOST")). It must be only the server's IP address, $EXPECTED_HOST (no http://, no port)."; bad=1; fi
+          exit $bad
+
       # 7. Copy files to AWS EC2
       #    Runtime data (App_Data: room photos, emails) is not in ./publish, so it is never overwritten.
       - name: Copy Files to EC2
