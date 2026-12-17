@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 // talks to the Vite server (no CORS setup needed). Change the target with HMS_API_URL in .env.local.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const api = 'http://3.106.184.124:5000/' || 'http://localhost:5055'
+  const api = env.HMS_API_URL || 'http://3.106.184.124:5000'
   return {
     plugins: [react()],
     server: {
