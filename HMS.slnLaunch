@@ -1,0 +1,16 @@
+[
+  {
+    "Name": "API + Web",
+    "Projects": [
+      {
+        "Path": "HMS\\HMS.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "hms-web\\hms-web.esproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

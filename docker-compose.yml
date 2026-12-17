@@ -1,0 +1,26 @@
+# Run the HMS API in Docker with its settings.
+#
+#   1. Copy .env.example to .env and fill in the values (.env is git-ignored - it holds secrets)
+#   2. docker compose up -d --build
+#   3. Open http://localhost:8080/swagger   (Swagger only when ASPNETCORE_ENVIRONMENT=Development)
+#
+# Stop: docker compose down        (add -v to also delete the data volume)
+
+services:
+  hms-api:
+    build: .
+    image: hms-api:latest
+    container_name: hms-api
+    ports:
+      - "${HMS_PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      # Defaults in the image are Production / Asia/Kolkata; .env can override them
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+    volumes:
+      - hms-data:/app/data        # room images, emails in Pickup mode
+    restart: unless-stopped
+
+volumes:
+  hms-data:

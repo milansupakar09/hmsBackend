@@ -10,7 +10,10 @@ namespace HMS.Modules.Security_Objects
     {
         public const string PolicyPrefix = "Permission:";
 
-        public HasPermissionAttribute(string permission) : base(PolicyPrefix + permission) { }
+        // One permission, or several meaning "any of them": [HasPermission(A, B)] passes with A or B
+        public HasPermissionAttribute(params string[] permissions) : base(PolicyPrefix + string.Join(AnySeparator, permissions)) { }
+
+        public const char AnySeparator = '|';
     }
 
     public sealed class PermissionRequirement : IAuthorizationRequirement
@@ -54,7 +57,7 @@ namespace HMS.Modules.Security_Objects
             var roles = context.User.FindAll(TokenService.RoleClaim).Select(c => c.Value);
             var permissions = await _permissionService.GetPermissionsForRolesAsync(roles);
 
-            if (permissions.Contains(requirement.Permission))
+            if (requirement.Permission.Split(HasPermissionAttribute.AnySeparator).Any(permissions.Contains))
                 context.Succeed(requirement);
         }
     }

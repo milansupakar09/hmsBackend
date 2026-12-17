@@ -26,13 +26,20 @@
 
         public HotelRoomImageService(
             AppDbContext context,
-            IOptions<FileStorageSettings> options)
+            IOptions<FileStorageSettings> options,
+            IWebHostEnvironment env)
         {
             _context = context;
             _settings = options.Value;
 
+            // A relative path (the default, App_Data/room-images) is kept under the app's own folder,
+            // like the email pickup folder; an absolute path (e.g. /app/data/room-images in Docker) is used as is.
+            var configured = Path.IsPathRooted(_settings.HotelRoomImagePath)
+                ? _settings.HotelRoomImagePath
+                : Path.Combine(env.ContentRootPath, _settings.HotelRoomImagePath);
+
             _rootPath = Path.GetFullPath(
-                _settings.HotelRoomImagePath)
+                configured)
                 .TrimEnd(Path.DirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;
         }

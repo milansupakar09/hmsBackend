@@ -1,0 +1,113 @@
+name: Deploy HMS API to AWS EC2
+
+on:
+  push:
+    branches:
+      - main
+    paths:                      # only redeploy when the API (or this file) changes, not for front-end edits
+      - "HMS/**"
+      - ".github/workflows/deploy-hms.yml"
+
+  workflow_dispatch:
+
+# Never run two deployments to the same server at once
+concurrency:
+  group: deploy-hms-api
+  cancel-in-progress: false
+
+env:
+  PROJECT: HMS/HMS.csproj
+  APP_DIR: /var/www/hms-api     # where the API lives on the EC2 server
+  SERVICE: hms-api              # systemd service name (see deploy/hms-api.service)
+  APP_PORT: 5000                # must match ASPNETCORE_URLS in the service file
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout source code
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # 2. Install .NET SDK (HMS targets net10.0)
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # 3. Restore packages
+      - name: Restore Dependencies
+        run: dotnet restore ${{ env.PROJECT }}
+
+      # 4. Build application
+      - name: Build Application
+        run: dotnet build ${{ env.PROJECT }} -c Release --no-restore
+
+      # 5. Publish application
+      - name: Publish Application
+        run: |
+          dotnet publish ${{ env.PROJECT }} \
+            -c Release \
+            -o ./publish \
+            --no-build
+
+      # 6. Build the database migrations into one Linux executable (efbundle), shipped with the app.
+      #    HMS does not migrate on startup, so the server runs this before restarting the API.
+      #    The connection string and key here are placeholders for building only; the bundle never
+      #    connects from GitHub. The real values come from the server's environment file.
+      - name: Build Migrations Bundle
+        env:
+          ConnectionStrings__DefaultConnection: "Server=build-only;Database=build-only;User Id=x;Password=x;TrustServerCertificate=true"
+          Jwt__Key: "build-only-placeholder-key-0123456789abcdef"
+        run: |
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          dotnet restore ${{ env.PROJECT }} --runtime linux-x64     # the bundle is built for Linux
+          dotnet ef migrations bundle \
+            --project ${{ env.PROJECT }} \
+            --context AppDbContext \
+            --configuration Release \
+            --target-runtime linux-x64 \
+            --self-contained \
+            --output ./publish/efbundle \
+            --force
+
+      # 7. Copy files to AWS EC2
+      #    Runtime data (App_Data: room photos, emails) is not in ./publish, so it is never overwritten.
+      - name: Copy Files to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "publish/*"
+          target: ${{ env.APP_DIR }}
+          strip_components: 1
+          overwrite: true
+
+      # 8. Apply migrations, restart the API, and check it answers
+      - name: Migrate Database and Restart API
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            cd ${{ env.APP_DIR }}
+            chmod +x efbundle
+
+            # Apply pending migrations with the server's own connection string (root-only env file)
+            sudo bash -c 'set -a; . /etc/hms-api/hms-api.env; set +a; ./efbundle --connection "$ConnectionStrings__DefaultConnection"'
+
+            sudo systemctl restart ${{ env.SERVICE }}
+            sleep 5
+            sudo systemctl is-active ${{ env.SERVICE }}
+
+            # The API is up if it answers; 401 is expected here because the request has no token
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${{ env.APP_PORT }}/api/auth/me || true)
+            echo "API answered HTTP $code"
+            if [ "$code" != "401" ]; then
+              sudo journalctl -u ${{ env.SERVICE }} -n 50 --no-pager
+              exit 1
+            fi
