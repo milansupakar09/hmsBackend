@@ -24,6 +24,11 @@ env:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    # Deployment gate: the job waits until a required reviewer of the "production" environment approves it
+    # (Settings > Environments > production > Required reviewers). Its secrets/rules apply only after approval.
+    environment:
+      name: production
+      url: http://3.106.184.124:5000/api/auth/me
 
     steps:
       # 1. Checkout source code
