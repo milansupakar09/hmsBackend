@@ -74,6 +74,50 @@ namespace HMS.Services
             return ToResponse(item);
         }
 
+        // Bulk add/update from a CSV import. Names are matched case-insensitively (like the unique index).
+        // Saved in one SaveChanges, so either every row goes in or none does.
+        public async Task<MenuImportResultDto?> ImportMenuAsync(int restaurantId, MenuImportRequestDto r, CancellationToken ct = default)
+        {
+            if (await RestaurantAsync(restaurantId, ct) is null) return null;
+
+            string RowOf(int i) => (r.Items[i].Row ?? i + 1).ToString();
+            var errors = new List<string>();
+            var firstRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < r.Items.Count; i++)
+            {
+                var name = r.Items[i].Name.Trim();
+                if (firstRow.TryGetValue(name, out var first)) errors.Add($"Row {RowOf(i)}: '{name}' is already on row {first} of the file.");
+                else firstRow[name] = RowOf(i);
+            }
+            if (errors.Count > 0)
+                throw new ArgumentException(string.Join(" ", errors.Take(10)) + (errors.Count > 10 ? $" (and {errors.Count - 10} more)" : ""));
+
+            var existing = (await _db.MenuItems.Where(m => m.RestaurantId == restaurantId).ToListAsync(ct))
+                .GroupBy(m => m.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var result = new MenuImportResultDto();
+            foreach (var item in r.Items)
+            {
+                if (existing.TryGetValue(item.Name.Trim(), out var current))
+                {
+                    if (!r.UpdateExisting) { result.Skipped++; continue; }
+                    Apply(item, current);   // open orders keep the price they were ordered at
+                    result.Updated++;
+                }
+                else
+                {
+                    var created = new MenuItemModel { RestaurantId = restaurantId };
+                    Apply(item, created);
+                    _db.MenuItems.Add(created);
+                    result.Created++;
+                }
+            }
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation($"Menu import for restaurant {restaurantId}: {result.Created} added, {result.Updated} updated, {result.Skipped} skipped");
+            return result;
+        }
+
         public async Task<MenuItemResponseDto?> UpdateMenuItemAsync(int restaurantId, int id, MenuItemRequestDto r, CancellationToken ct = default)
         {
             var item = await _db.MenuItems.FirstOrDefaultAsync(m => m.Id == id && m.RestaurantId == restaurantId, ct);

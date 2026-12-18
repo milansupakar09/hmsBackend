@@ -10,6 +10,7 @@ namespace HMS.Services
         Task<List<MenuItemResponseDto>?> GetMenuAsync(int restaurantId, MenuQuery query, CancellationToken ct = default);
         Task<MenuItemResponseDto?> GetMenuItemAsync(int restaurantId, int id, CancellationToken ct = default);
         Task<MenuItemResponseDto?> CreateMenuItemAsync(int restaurantId, MenuItemRequestDto request, CancellationToken ct = default);
+        Task<MenuImportResultDto?> ImportMenuAsync(int restaurantId, MenuImportRequestDto request, CancellationToken ct = default);
         Task<MenuItemResponseDto?> UpdateMenuItemAsync(int restaurantId, int id, MenuItemRequestDto request, CancellationToken ct = default);
         Task<MenuItemResponseDto?> SetAvailabilityAsync(int restaurantId, int id, bool isAvailable, CancellationToken ct = default);
         Task<bool> DeleteMenuItemAsync(int restaurantId, int id, CancellationToken ct = default);

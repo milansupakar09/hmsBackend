@@ -6,6 +6,7 @@ import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Nu
 import Icon from '../components/Icon'
 import { isoDate, money, number, words } from '../lib/format'
 import { useAction, useLoad } from '../lib/hooks'
+import { MENU_TEMPLATE, readMenuCsv } from '../lib/menuCsv'
 
 export default function RestaurantSetup() {
   const { can } = useAuth()
@@ -39,6 +40,7 @@ function MenuTab({ restaurantId }) {
   const [run, busy] = useAction(toast)
   const [confirm, confirmDialog] = useConfirm()
   const [editing, setEditing] = useState(null)
+  const [importing, setImporting] = useState(false)
   const [form, set, setForm] = useForm(blankItem)
   const menu = useLoad(() => api.get(`/restaurants/${restaurantId}/menu`), [restaurantId])
   const base = `/restaurants/${restaurantId}/menu`
@@ -59,7 +61,7 @@ function MenuTab({ restaurantId }) {
 
   const categories = [...new Set((menu.data ?? []).map((m) => m.category))]
   return (
-    <Card padded={false} title={`${menu.data?.length ?? 0} items`} actions={can('Restaurant.Menu') && <Button size="sm" onClick={() => open(null)}><Icon name="plus" size={14} />Add item</Button>}>
+    <Card padded={false} title={`${menu.data?.length ?? 0} items`} actions={can('Restaurant.Menu') && <div className="row"><Button size="sm" variant="secondary" onClick={() => setImporting(true)}>Import CSV</Button><Button size="sm" onClick={() => open(null)}><Icon name="plus" size={14} />Add item</Button></div>}>
       <ErrorBox error={menu.error} onRetry={menu.reload} />
       {menu.loading ? <Spinner /> : (
         <Table rows={menu.data} empty="No menu items yet." columns={[
@@ -93,8 +95,80 @@ function MenuTab({ restaurantId }) {
           </div>
         </div>
       </Modal>
+      {importing && <ImportMenuDialog restaurantId={restaurantId} onClose={() => setImporting(false)} onDone={() => { setImporting(false); menu.reload(true) }} />}
       {confirmDialog}
     </Card>
+  )
+}
+
+// Bulk add/update menu items from a CSV file (Excel: File > Save As > CSV UTF-8).
+// Rows are checked here first; the API then saves all of them together or none.
+function ImportMenuDialog({ restaurantId, onClose, onDone }) {
+  const toast = useToast()
+  const [run, busy] = useAction(toast)
+  const [fileName, setFileName] = useState('')
+  const [parsed, setParsed] = useState(null)
+  const [updateExisting, setUpdateExisting] = useState(true)
+
+  async function pick(file) {
+    setParsed(null)
+    setFileName(file?.name ?? '')
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) { setParsed({ items: [], errors: ['The file is over 2 MB.'] }); return }
+    setParsed(readMenuCsv(await file.text()))
+  }
+
+  function downloadTemplate() {
+    const url = URL.createObjectURL(new Blob([MENU_TEMPLATE], { type: 'text/csv;charset=utf-8' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'menu-template.csv' })
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
+
+  const items = parsed?.items ?? []
+  const bad = items.filter((i) => i.problems.length)
+  const canImport = items.length > 0 && !bad.length && !parsed.errors.length
+
+  async function doImport() {
+    const body = { updateExisting, items: items.map(({ problems, ...i }) => i) }
+    const r = await run(() => api.post(`/restaurants/${restaurantId}/menu/import`, body),
+      (x) => `Imported: ${x.created} added, ${x.updated} updated${x.skipped ? `, ${x.skipped} already on the menu (left as they were)` : ''}`)
+    if (r) onDone()
+  }
+
+  return (
+    <Modal open wide title="Import menu from CSV" onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button busy={busy} disabled={!canImport} onClick={doImport}>Import {items.length > 0 && `${items.length} item${items.length > 1 ? 's' : ''}`}</Button></>}>
+      <div className="stack">
+        <p className="muted small">
+          Columns: <strong>Name, Category, Price</strong> (before GST) are required; Description, Veg (yes/no), Available (yes/no) and Display order are optional.
+          From Excel, use <em>File → Save As → CSV UTF-8</em>.
+        </p>
+        <div className="row">
+          <input type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files[0])} />
+          <Button size="sm" variant="ghost" onClick={downloadTemplate}>Download template</Button>
+        </div>
+        <Checkbox checked={updateExisting} onChange={setUpdateExisting} label="Update items that are already on the menu (matched by name). Unticked: leave them as they are." />
+        {parsed?.errors.map((e) => <ErrorBox key={e} error={e} />)}
+        {items.length > 0 && (
+          <>
+            <div className="row">
+              <Badge tone={bad.length ? 'red' : 'green'}>{bad.length ? `${bad.length} of ${items.length} rows need fixing` : `${items.length} rows ready`}</Badge>
+              <span className="muted small">{fileName}</span>
+            </div>
+            <Table rows={bad.length ? bad : items} rowKey="row" columns={[
+              { key: 'row', label: 'Line' },
+              { key: 'name', label: 'Item', render: (i) => <span><span className={`veg-dot ${i.isVeg ? 'veg' : 'nonveg'}`} />{i.name}</span> },
+              { key: 'category', label: 'Category' },
+              { key: 'price', label: 'Price', align: 'right', render: (i) => (Number.isFinite(i.price) ? money(i.price) : '') },
+              { key: 'isAvailable', label: 'Status', render: (i) => (i.isAvailable ? 'Available' : 'Sold out') },
+              ...(bad.length ? [{ key: 'problems', label: 'Problem', render: (i) => <span style={{ color: 'var(--danger)' }}>{i.problems.join('; ')}</span> }] : []),
+            ]} />
+            {bad.length > 0 && <p className="muted small">Fix these lines in the file and choose it again. Only rows with problems are shown.</p>}
+          </>
+        )}
+      </div>
+    </Modal>
   )
 }
 
