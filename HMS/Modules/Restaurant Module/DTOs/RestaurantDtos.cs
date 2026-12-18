@@ -24,6 +24,30 @@ namespace HMS.Modules.Restaurant_Module.DTOs
         [Range(0, 10000)] public int DisplayOrder { get; set; }
     }
 
+    // POST api/restaurants/5/menu/import  { "updateExisting": true, "items": [ { "row": 2, "name": "Paneer Tikka", "category": "Starters", "price": 280, "isVeg": true } ] }
+    // All rows are saved together or not at all. An item whose name is already on the menu is updated
+    // when updateExisting is true, otherwise left as it is (counted as skipped).
+    public class MenuImportRequestDto
+    {
+        [Required, MinLength(1), MaxLength(1000)]
+        public List<MenuImportItemDto> Items { get; set; } = new();
+
+        public bool UpdateExisting { get; set; }
+    }
+
+    public class MenuImportItemDto : MenuItemRequestDto
+    {
+        // Line number in the uploaded file, used in error messages (optional)
+        public int? Row { get; set; }
+    }
+
+    public class MenuImportResultDto
+    {
+        public int Created { get; set; }
+        public int Updated { get; set; }
+        public int Skipped { get; set; }
+    }
+
     public class MenuItemResponseDto
     {
         public int Id { get; set; }
