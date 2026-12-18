@@ -180,12 +180,16 @@ jobs:
             EOS
 
             sudo systemctl restart ${{ env.SERVICE }}
-            sleep 5
-            sudo systemctl is-active ${{ env.SERVICE }}
-
-            # The API is up if it answers; 401 is expected here because the request has no token
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${{ env.APP_PORT }}/api/auth/me || true)
-            echo "API answered HTTP $code"
+            # Startup (DB connection, checks) can take a while, so wait up to 60 seconds.
+            # The API is up once it answers; 401 is expected because the request has no token.
+            code=000
+            for i in $(seq 1 30); do
+              sleep 2
+              state=$(sudo systemctl is-active ${{ env.SERVICE }} || true)
+              code=$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' http://127.0.0.1:${{ env.APP_PORT }}/api/auth/me || true)
+              [ "$code" = "401" ] && break
+            done
+            echo "Service state: $state, API answered HTTP $code after about $((i * 2)) seconds"
             if [ "$code" != "401" ]; then
               sudo journalctl -u ${{ env.SERVICE }} -n 50 --no-pager
               exit 1
