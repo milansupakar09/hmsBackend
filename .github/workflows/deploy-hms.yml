@@ -3,7 +3,7 @@ name: Deploy HMS API to AWS EC2
 on:
   push:
     branches:
-      - main
+      - dev/hms                 # pushes/merges to dev/hms deploy to the EC2 server
     paths:                      # only redeploy when the API (or this file) changes, not for front-end edits
       - "HMS/**"
       - ".github/workflows/deploy-hms.yml"
