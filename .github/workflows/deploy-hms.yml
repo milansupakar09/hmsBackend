@@ -161,11 +161,16 @@ jobs:
             # would cut values at ";" (connection strings) and at spaces (hotel name).
             sudo bash -s <<'EOS'
             set -e
+            n=0; bad=0
             while IFS= read -r line || [ -n "$line" ]; do
+              n=$((n+1))
               line=${line%$'\r'}
               case "$line" in ''|'#'*) continue ;; esac
-              export "$line"
+              # Never print the line itself: it may hold a password and this log can be public
+              if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then export "$line"
+              else echo "::error::/etc/hms-api/hms-api.env line $n is not KEY=value (a comment must start with #)."; bad=1; fi
             done < /etc/hms-api/hms-api.env
+            [ "$bad" = 0 ] || exit 1
             ./efbundle --connection "$ConnectionStrings__DefaultConnection"
             EOS
 
