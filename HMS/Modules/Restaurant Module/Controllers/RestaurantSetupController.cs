@@ -38,6 +38,12 @@ namespace HMS.Controllers
             Run<MenuItemResponseDto>(async () => await _ops.CreateMenuItemAsync(restaurantId, request, ct) is { } m
                 ? CreatedAtAction(nameof(GetMenuItem), new { restaurantId, id = m.Id }, m) : NotFound());
 
+        // POST api/restaurants/5/menu/import  -> bulk add/update (the web app sends the rows of a CSV file)
+        [HttpPost("menu/import")]
+        [HasPermission(Permissions.Restaurant.Menu)]
+        public Task<ActionResult<MenuImportResultDto>> ImportMenu(int restaurantId, MenuImportRequestDto request, CancellationToken ct) =>
+            Run<MenuImportResultDto>(async () => await _ops.ImportMenuAsync(restaurantId, request, ct) is { } r ? Ok(r) : NotFound());
+
         [HttpPut("menu/{id:int}")]
         [HasPermission(Permissions.Restaurant.Menu)]
         public Task<ActionResult<MenuItemResponseDto>> UpdateMenuItem(int restaurantId, int id, MenuItemRequestDto request, CancellationToken ct) =>
